@@ -8,10 +8,19 @@ inside them.
 
 ## Install
 
-Build an ad-hoc-signed app in `~/Applications`:
+Download `mwm-v0.1.0-macos-arm64.zip` from the
+[latest release](https://github.com/saiashirwad/mwm/releases/latest), unzip it,
+and move `mwm.app` to `~/Applications`.
+
+To build from source instead:
 
 ```sh
 ./scripts/install.sh
+```
+
+Open the installed app:
+
+```sh
 open ~/Applications/mwm.app
 ```
 
