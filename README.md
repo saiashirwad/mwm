@@ -1,39 +1,73 @@
 # mwm
 
-The first experiment is an Accessibility API latency probe. It reads the
-focused window, moves it to the left half of its current monitor, and restores
-its original frame.
+A small macOS utility for moving and resizing windows by dragging anywhere
+inside them.
+
+- Left Option + left-drag moves a window.
+- Left Option + right-drag resizes a window from the nearest corner.
+
+## Install
+
+Build an ad-hoc-signed app in `~/Applications`:
 
 ```sh
-swift build -c release
-.build/release/mwm-demo inspect
-.build/release/mwm-demo probe
-.build/release/mwm-demo left
-.build/release/mwm-demo tile
-.build/release/mwm-demo drag
-.build/release/mwm-demo resize 1200 800
+./scripts/install.sh
+open ~/Applications/mwm.app
 ```
 
-On first use, macOS should request Accessibility permission. Enable the listed
-executable or terminal in **System Settings > Privacy & Security >
-Accessibility**, then run the command again.
+The first launch requests the permissions mwm needs. Add `mwm.app` under both:
 
-`probe` waits three seconds before selecting its target, so you can switch to a
-window in another application. It prints the time spent in the AX position and
-size setters as well as the frame the target application actually accepted.
+1. **System Settings > Privacy & Security > Accessibility**
+2. **System Settings > Privacy & Security > Input Monitoring**
 
-`left` snaps the focused window to the usable left half of its current monitor.
-`resize` changes its size in points without moving its top-left corner.
-`tile` arranges the normal, visible windows on the focused monitor in equal
-columns. Minimized, fullscreen, hidden, and non-resizable windows are skipped.
+Quit and reopen mwm after granting them:
 
-`drag` stays running and provides Linux-style floating-window gestures. Only
-the physical left Option key activates them; right Option keeps its normal
-behavior.
+```sh
+pkill -x mwm || true
+open ~/Applications/mwm.app
+```
 
-- Left Option+left-drag anywhere in a window moves it.
-- Left Option+right-drag anywhere in a window resizes it from the nearest
-  corner.
+## Start at login
 
-Press Control-C to stop drag mode. macOS may request Input Monitoring in
-addition to Accessibility permission; rerun the command after granting it.
+1. Open **System Settings > General > Login Items & Extensions**.
+2. Under **Open at Login**, click `+`.
+3. Select `~/Applications/mwm.app`.
+
+The app has no Dock icon or windows. To confirm it is running:
+
+```sh
+pgrep -fl mwm
+```
+
+## Update
+
+Pull the new source and rerun:
+
+```sh
+./scripts/install.sh
+pkill -x mwm || true
+open ~/Applications/mwm.app
+```
+
+Because this personal build uses ad-hoc signing, macOS may ask you to re-enable
+Accessibility or Input Monitoring after the executable changes.
+
+## Remove
+
+Remove mwm from **Open at Login**, stop it, and delete the app:
+
+```sh
+pkill -x mwm || true
+rm -r ~/Applications/mwm.app
+```
+
+You can also remove its Accessibility and Input Monitoring entries from System
+Settings.
+
+## Development
+
+Run without installing:
+
+```sh
+swift run -c release mwm
+```

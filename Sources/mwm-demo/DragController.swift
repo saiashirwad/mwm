@@ -1,5 +1,8 @@
-import AppKit
 import ApplicationServices
+import Foundation
+
+private let leftOptionKeyCode = CGKeyCode(58)
+private let minimumWindowSize = CGSize(width: 160, height: 100)
 
 private enum DragMode {
     case move
@@ -33,7 +36,6 @@ final class DragController: @unchecked Sendable {
     private let updateLock = NSLock()
 
     private var eventTap: CFMachPort?
-    private var runLoopSource: CFRunLoopSource?
     private var session: DragSession?
     private var pendingUpdate: PendingUpdate?
     private var updateScheduled = false
@@ -65,12 +67,11 @@ final class DragController: @unchecked Sendable {
             callback: dragEventTapCallback,
             userInfo: Unmanaged.passUnretained(self).toOpaque()
         ) else {
-            throw DemoError.eventTapUnavailable
+            throw WindowManagerError.eventTapUnavailable
         }
 
         let source = CFMachPortCreateRunLoopSource(nil, eventTap, 0)
         self.eventTap = eventTap
-        runLoopSource = source
 
         CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
         CGEvent.tapEnable(tap: eventTap, enable: true)
@@ -111,7 +112,6 @@ final class DragController: @unchecked Sendable {
     }
 
     private func beginDrag(type: CGEventType, event: CGEvent) -> Bool {
-        let leftOptionKeyCode = CGKeyCode(58)
         guard
             event.flags.contains(.maskAlternate),
             CGEventSource.keyState(.combinedSessionState, key: leftOptionKeyCode)
@@ -122,17 +122,24 @@ final class DragController: @unchecked Sendable {
         let pointer = event.location
         guard
             let window = AccessibilityElement.window(at: pointer),
-            let frame = try? window.frame(),
-            window.isAttributeSettable(kAXPositionAttribute),
-            window.isAttributeSettable(kAXSizeAttribute)
+            let frame = try? window.frame()
         else {
             return false
         }
 
         let mode: DragMode
         if type == .leftMouseDown {
+            guard window.isAttributeSettable(kAXPositionAttribute) else {
+                return false
+            }
             mode = .move
         } else {
+            guard
+                window.isAttributeSettable(kAXPositionAttribute),
+                window.isAttributeSettable(kAXSizeAttribute)
+            else {
+                return false
+            }
             mode = .resize(
                 horizontal: pointer.x < frame.midX ? .left : .right,
                 vertical: pointer.y < frame.midY ? .top : .bottom
@@ -178,7 +185,7 @@ final class DragController: @unchecked Sendable {
                 switch update.session.mode {
                 case .move:
                     let delta = update.pointer - update.session.initialPointer
-                    _ = try update.session.window.setPosition(
+                    try update.session.window.setPosition(
                         update.session.initialFrame.origin + delta
                     )
                 case let .resize(horizontal, vertical):
@@ -189,7 +196,7 @@ final class DragController: @unchecked Sendable {
                         horizontal: horizontal,
                         vertical: vertical
                     )
-                    _ = try update.session.window.setFrame(frame)
+                    try update.session.window.setFrame(frame)
                 }
             } catch {
                 fputs("drag update failed: \(error)\n", stderr)
@@ -204,7 +211,6 @@ final class DragController: @unchecked Sendable {
         horizontal: HorizontalEdge,
         vertical: VerticalEdge
     ) -> CGRect {
-        let minimumSize = CGSize(width: 160, height: 100)
         let delta = pointer - initialPointer
         var left = initialFrame.minX
         var right = initialFrame.maxX
@@ -213,16 +219,16 @@ final class DragController: @unchecked Sendable {
 
         switch horizontal {
         case .left:
-            left = min(initialFrame.minX + delta.x, right - minimumSize.width)
+            left = min(initialFrame.minX + delta.x, right - minimumWindowSize.width)
         case .right:
-            right = max(initialFrame.maxX + delta.x, left + minimumSize.width)
+            right = max(initialFrame.maxX + delta.x, left + minimumWindowSize.width)
         }
 
         switch vertical {
         case .top:
-            top = min(initialFrame.minY + delta.y, bottom - minimumSize.height)
+            top = min(initialFrame.minY + delta.y, bottom - minimumWindowSize.height)
         case .bottom:
-            bottom = max(initialFrame.maxY + delta.y, top + minimumSize.height)
+            bottom = max(initialFrame.maxY + delta.y, top + minimumWindowSize.height)
         }
 
         return CGRect(
@@ -235,7 +241,7 @@ final class DragController: @unchecked Sendable {
 }
 
 private func dragEventTapCallback(
-    proxy: CGEventTapProxy,
+    proxy _: CGEventTapProxy,
     type: CGEventType,
     event: CGEvent,
     userInfo: UnsafeMutableRawPointer?
